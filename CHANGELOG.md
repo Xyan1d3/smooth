@@ -10,6 +10,11 @@ those who use Smooth: what they will notice, in plain words.
 - Choose how windows move when they are minimised and maximised, under Settings → Appearance → Window animations. A window can be poured into
   its icon like a genie, or shrink, cascade or fall into it. It can fill the screen with a zoom, a jelly, an unfolding or a swing.
 
+### Fixed
+
+- In games that keep their keys to themselves, the Windows key could open the Start menu of Windows, with a black strip where the bar
+  should be. Now Start and the bar of Smooth come up there too. The same goes for programs that run as administrator.
+
 ## 0.6.0
 
 ### New

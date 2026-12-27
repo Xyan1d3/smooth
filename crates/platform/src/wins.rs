@@ -528,6 +528,41 @@ pub fn shell_overlay(h: isize) -> bool {
     }
 }
 
+/// The taskbar of Explorer, which is in front for a moment when something opens from it.
+pub fn is_taskbar(h: isize) -> bool {
+    matches!(class(hwnd(h)).as_str(), "Shell_TrayWnd" | "Shell_SecondaryTrayWnd")
+}
+fn is_start_host(exe: &str) -> bool {
+    ["StartMenuExperienceHost", "SearchHost", "SearchApp", "SearchUI"].iter().any(|n| file_stem(exe).eq_ignore_ascii_case(n))
+}
+/// Does this window belong to the Start menu of Windows, or to its search? While Start is open, the search has the keyboard.
+pub fn start_host(h: isize) -> bool {
+    h != 0 && process_path(pid(hwnd(h))).is_some_and(|p| is_start_host(&p))
+}
+/// Can one of them be seen? `h` is the one in front. It may be there without a trace, when nobody else wants the keyboard.
+pub fn start_open(h: isize) -> bool {
+    use windows::Win32::System::Com::*;
+    use windows::Win32::UI::Shell::{AppVisibility, IAppVisibility};
+    unsafe {
+        let seen = |w: HWND| IsWindowVisible(w).as_bool() && !cloaked(w);
+        if seen(hwnd(h)) {
+            return true;
+        }
+        let told = CoCreateInstance::<_, IAppVisibility>(&AppVisibility, None, CLSCTX_ALL).and_then(|v| v.IsLauncherVisible());
+        if told.is_ok_and(|v| v.as_bool()) {
+            return true;
+        }
+        let mut after = None;
+        while let Ok(w) = FindWindowExW(None, after, w!("Windows.UI.Core.CoreWindow"), None) {
+            if seen(w) && start_host(id(w)) {
+                return true;
+            }
+            after = Some(w);
+        }
+        false
+    }
+}
+
 /// Windows itself says a full-screen game is running.
 pub fn game_running() -> bool {
     unsafe { SHQueryUserNotificationState().is_ok_and(|s| s == QUNS_RUNNING_D3D_FULL_SCREEN) }
@@ -781,6 +816,14 @@ mod tests {
         assert!(overlay_style(WS_EX_NOACTIVATE));
         assert!(!overlay_style(WS_EX_TOOLWINDOW));
         assert!(!overlay_style(WS_EX_TOPMOST));
+    }
+    #[test]
+    fn only_start_and_its_search_are_replaced() {
+        assert!(is_start_host(r"C:\Windows\SystemApps\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\StartMenuExperienceHost.exe"));
+        assert!(is_start_host(r"C:\Windows\SystemApps\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\searchhost.exe"));
+        // Notifications, Task View, folders.
+        assert!(!is_start_host(r"C:\Windows\SystemApps\ShellExperienceHost_cw5n1h2txyewy\ShellExperienceHost.exe"));
+        assert!(!is_start_host(r"C:\Windows\explorer.exe") && !is_start_host(""));
     }
     #[test]
     fn shell_overlay_identifies_windows_start_and_excludes_desktop_and_apps() {
