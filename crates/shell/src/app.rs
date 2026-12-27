@@ -81,6 +81,8 @@ pub enum Tick {
     Trim,
     /// The second click of a double click on a tray icon did not come.
     TrayClick,
+    /// The picture of a window has arrived.
+    Moves,
     /// Give a tray app time to take focus or finish exiting.
     TrayMenu,
 }
@@ -218,6 +220,8 @@ pub struct App {
     pub pasting: Option<crate::clips::Pasting>,
     pub flight: Option<crate::clips::Flight>,
     pub shots: smooth_core::stash::ShotOffers,
+    /// Windows on their way into their icons and back; see `moves`.
+    pub moves: crate::moves::Moves,
     /// What Windows shows the volume in, and whether the pill does it instead.
     bubble: (isize, smooth_core::bubble::Bubble),
     /// The last version of a screenshot that is being drawn on.
@@ -322,6 +326,7 @@ impl App {
             pasting: None,
             flight: None,
             shots: Default::default(),
+            moves: Default::default(),
             bubble: Default::default(),
             sketch: None,
             taking: None,
@@ -338,6 +343,7 @@ impl App {
             a.after(Tick::Save, 1000);
         }
         a.look();
+        a.take_effects();
         a.windows();
         a.build()?;
         // take_over reserves space after asking Explorer to hide its bar. Reserving it
@@ -714,6 +720,7 @@ impl App {
                 }
             }
             Tick::TrayMenu => self.tray_foreground(true),
+            Tick::Moves => self.arrive(),
         }
     }
 
@@ -764,6 +771,7 @@ impl App {
                 if look != self.st.look {
                     self.st.look = look;
                     self.look();
+                    self.take_effects();
                     self.restyle();
                     self.wallpaper();
                 }
@@ -988,7 +996,16 @@ impl App {
                     self.after(Tick::Windows, 40);
                 }
             }
-            Msg::Windows(wins::Change::Moved) => self.after(Tick::Look, 60),
+            Msg::Windows(wins::Change::Minimized(h)) => {
+                self.stowed(h);
+                self.after(Tick::Windows, 40);
+            }
+            Msg::Windows(wins::Change::Moved) => {
+                self.resized();
+                if self.st.cfg.bar.hide == Hide::Covered {
+                    self.after(Tick::Look, 60);
+                }
+            }
             Msg::Windows(wins::Change::Bubble(h)) => {
                 self.bubble.0 = h;
                 if self.bubble.1.window(Instant::now()) {
@@ -1276,6 +1293,7 @@ impl App {
     pub fn start_over(&mut self) {
         (self.shown, self.hover, self.pointer, self.focus, self.switch_cursor) = (Shown::default(), None, None, None, None);
         self.grab = crate::input::Grab::None;
+        self.end_moves();
         self.gfx.recover();
         if self.build().is_ok() {
             if self.failed >= GIVE_BACK {
@@ -1343,10 +1361,14 @@ impl App {
         }
         self.reserve();
     }
+    /// Hear about every step of the window in front, but only if that matters to somebody.
+    pub fn follow(&self) {
+        wins::FOLLOW.store(self.st.cfg.bar.hide == Hide::Covered || self.moves.on(), Relaxed);
+    }
     /// Keep maximised windows off the bar, or keep an eye on whether they reach it.
     fn reserve(&mut self) {
+        self.follow();
         let c = &self.st.cfg;
-        wins::FOLLOW.store(c.bar.hide == Hide::Covered, Relaxed);
         let on = c.bar.reserve_space && c.bar.hide == Hide::Never && c.general.replace_taskbar && !self.run.trial;
         for s in &mut self.screens {
             s.reserve(&self.st, on);
@@ -1432,6 +1454,7 @@ impl App {
         st.attention.retain(|h| owner.contains_key(h));
         (st.wins, st.owner, st.tasks) = (list, owner, tasks);
         self.activated();
+        self.remember_places();
         // The last window of the app that is being looked at is gone, so there is nothing to look at.
         if matches!(self.panel(), Some(What::Windows(id)) if !self.st.owner.values().any(|o| o == id)) {
             self.close(!self.soft);
@@ -2124,6 +2147,9 @@ impl App {
             }
             self.after(Tick::Restyle, 25);
         }
+        if was.look.window_effects != now.look.window_effects {
+            self.take_effects();
+        }
         if was.general.size != now.general.size || was.bar.edge != now.bar.edge || was.bar.all_screens != now.bar.all_screens {
             let open = self.shown.panel.clone();
             self.start_over();
@@ -2220,6 +2246,8 @@ impl App {
         audio::stop_listening();
         keys::stop();
         tray::stop();
+        self.end_moves();
+        os::effects::restore();
         self.screens.clear();
         if !self.run.trial {
             taskbar::give_back(Duration::from_secs(2));

@@ -9,6 +9,7 @@ mod input;
 mod install;
 mod jobs;
 mod layout;
+mod moves;
 mod overlay;
 mod pick;
 mod render;
@@ -22,7 +23,7 @@ mod update;
 mod views;
 mod win;
 
-use smooth_platform::{taskbar, util};
+use smooth_platform::{effects, taskbar, util};
 use std::time::{Duration, Instant};
 use windows::Win32::System::Console::{AttachConsole, ATTACH_PARENT_PROCESS};
 use windows::Win32::UI::HiDpi::*;
@@ -66,7 +67,10 @@ fn main() {
         "--guard" => guard::detach(arg(1).parse().unwrap_or(0)),
         "--watch" => guard::watch(arg(1).parse().unwrap_or(0)),
         "--handover" => update::hand_over(arg(1).parse().unwrap_or(0), arg(2), &args[3.min(args.len())..]),
-        "--restore" => taskbar::restore(),
+        "--restore" => {
+            taskbar::restore();
+            effects::restore();
+        }
         "--quit" => {
             // Come back only when it is gone, so that whatever follows can start a new one.
             if let Some(pid) = win::call(win::Call::Quit) {
@@ -112,11 +116,13 @@ fn run(trial: bool) {
     match std::panic::catch_unwind(|| app::start(how)) {
         Ok(Ok(())) => {}
         Ok(Err(e)) => {
+            effects::restore();
             taskbar::give_back(PATIENCE);
             install::failed(&e);
             std::process::exit(1);
         }
         Err(_) => {
+            effects::restore();
             taskbar::give_back(PATIENCE);
             std::process::exit(guard::PANIC as i32);
         }

@@ -3,6 +3,13 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
+## Unreleased
+
+### New
+
+- Choose how windows move when they are minimised and maximised, under Settings → Appearance → Window animations. A window can be poured into
+  its icon like a genie, or shrink, cascade or fall into it. It can fill the screen with a zoom, a jelly, an unfolding or a swing.
+
 ## 0.6.0
 
 ### New

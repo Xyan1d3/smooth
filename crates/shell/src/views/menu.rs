@@ -1,12 +1,15 @@
 //! Right-click menus.
+use super::settings::{maximize_name, minimize_name};
 use crate::search;
 use crate::state::*;
 use crate::ui::*;
 use smooth_compose::painter::Shared;
+use smooth_core::config::{Config, Maximize, Minimize};
 use smooth_core::i18n::tr;
 use smooth_core::rect;
 use smooth_core::removal::{self, Remove};
 use smooth_core::stash::StashKind;
+use std::rc::Rc;
 
 struct Item {
     glyph: char,
@@ -28,6 +31,11 @@ pub fn question(st: &State, id: &str) -> String {
         _ => st.app_name(id),
     };
     tr("Uninstall {}?").replace("{}", &name)
+}
+/// One line for each way there is, with a mark at the one that is chosen.
+fn choices<T: Copy + PartialEq + 'static>(all: &[T], now: T, name: fn(T) -> &'static str, set: fn(&mut Config, T)) -> Vec<Option<Item>> {
+    let line = |x: T| Item { glyph: if x == now { g::CHECK } else { NONE }, label: name(x).into(), act: Act::Set(Rc::new(move |c| set(c, x))), bad: false };
+    all.iter().map(|x| Some(line(*x))).collect()
 }
 fn items(st: &State, monitor: isize, m: &Menu) -> Vec<Option<Item>> {
     let i = |glyph, label: &str, act| Some(Item { glyph, label: label.into(), act, bad: false });
@@ -113,6 +121,8 @@ fn items(st: &State, monitor: isize, m: &Menu) -> Vec<Option<Item>> {
             v.extend(smooth_core::i18n::locales().iter().map(|l| line(l.code, l.name())));
             v
         }
+        Menu::Minimize => choices(Minimize::ALL, st.cfg.look.minimize, minimize_name, |c, x| c.look.minimize = x),
+        Menu::Maximize => choices(Maximize::ALL, st.cfg.look.maximize, maximize_name, |c, x| c.look.maximize = x),
         Menu::Power => vec![
             i(g::LOCK, tr("Lock"), Act::Session(Session::Lock)),
             i(g::MOON, tr("Sleep"), Act::Session(Session::Sleep)),

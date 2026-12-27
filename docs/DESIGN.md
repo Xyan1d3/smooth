@@ -201,6 +201,27 @@ Windows keeps it on its screen otherwise. Everything is posted, never sent, so a
 
 The live picture is moved, not registered again, or it would blink with every step of the mouse.
 
+## Window animations
+
+Off unless asked for. There is no interface to replace the animation Windows plays when a window is minimised or maximised, and a program that looked
+for one inside other processes would break rule 5. So what moves is a picture. The *stage* (`compose/stage.rs`) is a window over all screens that lets every
+click through, lies right behind the bar, and is hidden while nothing moves. It holds live pictures from the window manager, cut into strips.
+Each strip has a matrix and an opacity that the compositor plays from a list of values, so rule 3 holds here too.
+
+`core/warp.rs` works out the strips and knows nothing of Windows. A strip is a trapezoid: a matrix with perspective makes the lower edge of
+one exactly as wide as the upper edge of the next, which is why the genie has smooth sides and no steps. A new animation is one more function there, a name
+in `config.rs`, and a line in the settings.
+
+- *Away*: when the click is ours, the picture comes first and the window goes after it. Otherwise Windows reports the start of it.
+- *Back*: the picture first. The window is only told to come when the picture has arrived, since nobody may hide a window of
+  another program. Windows that something else brings back are there before we hear of it, so they are not animated.
+- *Maximised, and back*: the window has its new size by the time we hear of it. So the picture moves in front of a copy of what is behind the window:
+  the desktop and the other windows of that screen. Not while a window is dragged, and not for a video in full screen.
+
+The animation of Windows has to be off meanwhile, or there would be two. `platform/effects.rs` does that with `SPI_SETANIMATION`, for this session only, and
+in the manner of the taskbar: `animation.txt` holds what it was like before anything is changed, and the way out, the guard, the next start
+and `smooth --restore` all put it back.
+
 ## Notification-area icons
 
 Programs send their icons to the window of class `Shell_TrayWnd`. Smooth has one of the same name in front of Explorer's, reads each request, and
@@ -272,6 +293,7 @@ In `%LOCALAPPDATA%\Smooth` (or the folder in `SMOOTH_HOME`):
 | `todos.json`, `events.json`, `stash.json`, `screen.json` | your data |
 | `stash` | the pictures that were copied |
 | `taskbar.txt` | there only while the taskbar is hidden |
+| `animation.txt` | there only while the window animations of Windows are switched off |
 | `timer.json` | there only during an update: the timer that was running |
 | `update.json` | which version ran last, and which one you have been told about |
 | `claude.json` | the last plan limits Claude Code reported |

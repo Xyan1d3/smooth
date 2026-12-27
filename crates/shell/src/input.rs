@@ -1093,7 +1093,7 @@ impl App {
                 let to = self.st.switch.get(self.st.selected).copied();
                 self.end_switch(to.is_none());
                 if let Some(h) = to {
-                    wins::activate(h);
+                    self.bring(h);
                 }
             }
         }

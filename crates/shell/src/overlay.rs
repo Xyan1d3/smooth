@@ -920,6 +920,22 @@ impl Overlay {
         soon(self.hide_at);
         next
     }
+    /// Where the icon of an app is, on the desktop. While the bar is away, the place on the edge of the screen below it.
+    pub fn icon(&self, id: &str) -> Option<Rect> {
+        let s = self.surface(Slot::Bar(Island::Apps))?;
+        let pic = s.page.out.sprites.iter().find(|x| x.key == id)?;
+        let r = px(pic.r.offset(s.rect.x, s.rect.y), self.scale).offset(self.m.x as f32, self.m.y as f32);
+        Some(if self.side == Side::Here { r } else { rect(r.x, self.edge(r.cy()), r.w, 1.0) })
+    }
+    /// The edge of this screen the bar is at, if `y` is a place on the bar.
+    fn edge(&self, y: f32) -> f32 {
+        let (top, h) = (self.m.y as f32, self.m.h as f32);
+        if y < top + h / 2.0 {
+            top
+        } else {
+            top + h - 1.0
+        }
+    }
     pub fn raise(&self) {
         if self.side != Side::Gone {
             win::raise(self.show);

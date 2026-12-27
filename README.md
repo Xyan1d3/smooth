@@ -30,6 +30,10 @@ to hide these controls.
 light up from the point of the click, islands rise to meet the pointer. There is a calm style without the bounces, and
 three speeds.
 
+**Windows move your way.** Turn on *Settings → Appearance → Window animations*, and a minimised window is poured into its icon on the bar
+like a genie into its bottle, and out of it again. There is also a magic lamp, a plain shrink, a cascade and a fall. Maximising has a zoom,
+a jelly, an unfolding and a swing.
+
 **The pill** in the middle shows what matters now: the music with a live sound wave, a running timer, the next event, a
 notification, a volume change, a microphone or camera in use, a login code to copy. Click it and it becomes the home panel:
 
@@ -187,6 +191,9 @@ may be left out. For several accounts, give a list of these, or `{"accounts": [.
 ## Known limits
 
 - Virtual desktops and Win+Tab stay with Windows.
+- *Window animations* switches off the window animations of Windows while it is on, for all windows. They come back when you turn it off or quit
+  Smooth. A window that another program brings back from its icon appears without an animation, and one that is maximised may show its
+  new size for a moment before it moves.
 - Night light and casting have no public interface, so those tiles open the page Windows has for them.
 - While a program that runs as administrator is in front, Windows keeps its keys from normal programs, so the Windows key and
   Alt+Tab behave as usual there.

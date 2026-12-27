@@ -53,6 +53,14 @@ choice!(Glass { Live, Wallpaper, Solid });
 choice!(Theme { Dark, Light, Auto });
 choice!(MotionStyle { Springy, Calm });
 choice!(MotionSpeed { Normal, Relaxed, Snappy });
+choice!(
+    /// How a window gets into its icon, and out of it again.
+    Minimize { Genie, Lamp, Scale, Cascade, Fall, Off }
+);
+choice!(
+    /// How a window gets to the size of the screen, and back.
+    Maximize { Zoom, Jelly, Unfold, Swing, Off }
+);
 choice!(Clock { Auto, H24, H12 });
 choice!(Units { Celsius, Fahrenheit });
 choice!(Size { Normal, Small, Large, Larger });
@@ -178,6 +186,10 @@ pub struct Look {
     pub speed: MotionSpeed,
     pub marquee: bool,
     pub album_colour: bool,
+    /// Move windows ourselves, with the two below, and tell Windows not to.
+    pub window_effects: bool,
+    pub minimize: Minimize,
+    pub maximize: Maximize,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -332,6 +344,9 @@ impl Default for Look {
             speed: MotionSpeed::Normal,
             marquee: true,
             album_colour: true,
+            window_effects: false,
+            minimize: Minimize::Genie,
+            maximize: Maximize::Zoom,
         }
     }
 }
@@ -500,6 +515,15 @@ mod tests {
         c.bar.floating_panels = true;
         assert!(!c.bar.order.contains(&Island::ShowDesktop));
         c.bar.order.push(Island::ShowDesktop);
+        assert_eq!(Config::parse(&toml::to_string_pretty(&c).unwrap()), c);
+    }
+
+    #[test]
+    fn windows_move_as_windows_moves_them_unless_asked() {
+        let c = Config::parse("[look]\ntint = 0.5").look;
+        assert_eq!((c.window_effects, c.minimize, c.maximize), (false, Minimize::Genie, Maximize::Zoom));
+        let c = Config::parse("[look]\nwindow_effects = true\nminimize = \"lamp\"\nmaximize = \"teleport\"");
+        assert_eq!((c.look.window_effects, c.look.minimize, c.look.maximize), (true, Minimize::Lamp, Maximize::Zoom));
         assert_eq!(Config::parse(&toml::to_string_pretty(&c).unwrap()), c);
     }
 

@@ -68,6 +68,9 @@ pub enum Menu {
     Power,
     /// The languages to choose from.
     Language,
+    /// The ways a window can go into its icon, and those it can fill the screen in.
+    Minimize,
+    Maximize,
     Stash(u64),
     /// A program that may have nothing but its icon in the notification area.
     Tray(Option<u32>, String),

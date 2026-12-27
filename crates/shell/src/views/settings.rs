@@ -195,6 +195,26 @@ pub fn island_name(i: Island) -> &'static str {
     }
 }
 
+pub fn minimize_name(x: Minimize) -> &'static str {
+    match x {
+        Minimize::Genie => tr("Genie"),
+        Minimize::Lamp => tr("Magic lamp"),
+        Minimize::Scale => tr("Shrink"),
+        Minimize::Cascade => tr("Cascade"),
+        Minimize::Fall => tr("Fall over"),
+        Minimize::Off => tr("Off"),
+    }
+}
+pub fn maximize_name(x: Maximize) -> &'static str {
+    match x {
+        Maximize::Zoom => tr("Zoom"),
+        Maximize::Jelly => tr("Jelly"),
+        Maximize::Unfold => tr("Unfold"),
+        Maximize::Swing => tr("Swing"),
+        Maximize::Off => tr("Off"),
+    }
+}
+
 fn rows(l: &mut List, p: Page) {
     let st = l.ui.st;
     let cfg = &st.cfg;
@@ -233,6 +253,14 @@ fn rows(l: &mut List, p: Page) {
             l.pick(tr("Speed"), "", picks!(cfg.look.speed, look.speed; tr("Relaxed") => MotionSpeed::Relaxed, tr("Normal") => MotionSpeed::Normal, tr("Snappy") => MotionSpeed::Snappy));
             l.toggle(tr("Scroll long titles"), "", cfg.look.marquee, |c| c.look.marquee ^= true);
             l.toggle(tr("Colour from the album cover"), "", cfg.look.album_colour, |c| c.look.album_colour ^= true);
+            l.section(tr("Window animations"));
+            l.toggle(tr("Animate windows"), tr("Takes the place of what Windows does itself"), cfg.look.window_effects, |c| c.look.window_effects ^= true);
+            if cfg.look.window_effects {
+                let names = Minimize::ALL.iter().map(|x| minimize_name(*x)).chain(Maximize::ALL.iter().map(|x| maximize_name(*x)));
+                let w = names.map(|n| l.ui.p.measure(n, 13.0, 600)).fold(0.0, f32::max);
+                l.select(tr("Minimising"), "", minimize_name(cfg.look.minimize), w, Menu::Minimize);
+                l.select(tr("Maximising"), "", maximize_name(cfg.look.maximize), w, Menu::Maximize);
+            }
             if !st.look.animations {
                 l.note(tr("Animation effects are switched off in Windows, so everything appears at once here too."));
             }
