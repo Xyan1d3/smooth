@@ -23,6 +23,8 @@ the bottom, at the top or upright at one of the sides. It can hide by itself, al
 touch the edge of the screen and it comes out from under the pointer, spreading to both sides. If you like, it also comes out
 when a program wants you.
 
+A click on memory, processor or graphics card lists all programs by what they take of it, each with a button to end it.
+
 Hover over a player on the bar to play, pause or skip tracks from its window preview. Smooth shows the controls the
 player offers to Windows when it can match the app to a single media session. Turn off *Settings → Home panel → Music*
 to hide these controls.

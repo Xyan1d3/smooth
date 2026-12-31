@@ -5,7 +5,7 @@ pub use crate::gpu::Gpu;
 use crate::util::{process_path, text};
 use smooth_core::flow::{Count, Flow};
 use smooth_core::stats::{entries, Entry, Sample};
-pub use smooth_core::stats::{By, Instance, Process};
+pub use smooth_core::stats::{hold, By, Instance, Process};
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
@@ -63,7 +63,7 @@ pub struct Ask {
     /// The name of a graphics card; empty for the busiest.
     pub card: String,
     pub celsius: bool,
-    /// The programs that take the most of something, and which processes have a window.
+    /// The programs by what they take of something, and which processes have a window.
     pub top: Option<(By, HashSet<u32>)>,
 }
 

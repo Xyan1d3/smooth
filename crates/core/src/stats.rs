@@ -144,6 +144,17 @@ pub fn top(samples: &[Sample], windows: &HashSet<u32>, n: usize, by: By, gpu: im
     out
 }
 
+/// The same in the order of the list before, for as long as somebody points at it: a button that moves away from under the pointer would
+/// end something else. What is new comes last.
+pub fn hold(mut now: Vec<Process>, before: &[Process]) -> Vec<Process> {
+    // The first list knows no loads yet, so its order means nothing.
+    if before.iter().any(|p| p.cpu > 0.0) {
+        let at: HashMap<&str, usize> = before.iter().enumerate().map(|(i, p)| (p.exe.as_str(), i)).collect();
+        now.sort_by_key(|p| at.get(p.exe.as_str()).copied().unwrap_or(usize::MAX));
+    }
+    now
+}
+
 /// Whether one of these lists may offer to end it: neither the bar nor the desktop, and of what belongs to Windows only
 /// what somebody opened. `windows`: its folder; `own`: our own program.
 pub fn may_end(p: &Process, windows: &str, own: &str) -> bool {
@@ -211,6 +222,16 @@ mod tests {
         assert_eq!(names(By::Gpu), [("c.exe".into(), false), ("a.exe".into(), false)], "only those that use it");
         let a = &top(&all, &HashSet::new(), 1, By::Cpu, |_| 0.0)[0];
         assert_eq!(a.all.iter().map(|i| i.pid).collect::<Vec<_>>(), [10, 20]);
+    }
+    #[test]
+    fn a_list_that_is_pointed_at_keeps_its_order() {
+        let list = |all: &[(&str, f32)]| -> Vec<Process> { all.iter().map(|(exe, cpu)| Process { exe: (*exe).into(), cpu: *cpu, ..Default::default() }).collect() };
+        let before = list(&[("a", 0.5), ("b", 0.25), ("c", 0.0)]);
+        let now = list(&[("c", 0.9), ("new", 0.4), ("a", 0.1), ("newer", 0.0)]);
+        // One that is gone leaves no gap, and everybody has the numbers of now.
+        assert_eq!(hold(now.clone(), &before), list(&[("a", 0.1), ("c", 0.9), ("new", 0.4), ("newer", 0.0)]));
+        assert_eq!(hold(now.clone(), &[]), now);
+        assert_eq!(hold(now.clone(), &list(&[("a", 0.0), ("c", 0.0)])), now, "nothing was measured yet");
     }
     #[test]
     fn nothing_windows_or_the_bar_need_can_be_ended() {

@@ -557,6 +557,10 @@ several cards the busiest one is shown, and it stays until another has clearly m
 driver through Windows (`D3DKMT_ADAPTER_PERFDATA`), where it tells one, and is asked for only of the card that is shown: a card that sleeps in a laptop
 would wake up for it. So one that was chosen does not show it either while it has nothing to do, if it is not the one with the main screen.
 
+The panels list all programs, with helpers counted to the app they work for, and ending one ends its helpers too (`core/stats.rs`). The list has another
+order every second, and somebody may be about to press *End task*. So it keeps its order while the pointer or the keyboard is on it (`stats::hold`), and the
+question that follows names the program. What Windows, the desktop or the bar needs has no button (`may_end`).
+
 The traffic is that of one adapter, the one that leads to the internet or the one that was chosen: what goes through a VPN goes through the real one too
 and would count twice. Neither an adapter nor a drive that was chosen is forgotten while it is away. The disk island shows the first drive in the meantime,
 the network island nothing, as the numbers of another connection would only mislead.

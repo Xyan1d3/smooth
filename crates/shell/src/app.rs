@@ -1720,7 +1720,10 @@ impl App {
                 }
                 st.stats = s;
                 if let Some(t) = top {
-                    st.top = t;
+                    // With the pointer or with the keyboard.
+                    let on = |at: Option<Place>| matches!(at, Some(Place::Body(_)));
+                    let pointed = on(self.hover.and_then(|h| h.2)) || on(self.focus.map(|f| f.2));
+                    st.top = if pointed { stats::hold(t, &st.top) } else { t };
                 }
                 // A curve always moves on, and a panel shows more than the bar.
                 self.dirty |= if matches!(self.shown.panel.as_ref().map(|p| &p.what), Some(What::Widget(_))) {

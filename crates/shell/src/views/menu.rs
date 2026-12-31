@@ -44,6 +44,10 @@ pub fn ending(st: &State, p: &Process) -> String {
 pub fn program(p: &Process) -> Option<Act> {
     p.exe.contains('\\').then(|| Act::Open(What::Menu(Menu::Program(p.clone()))))
 }
+/// The question before it is ended, if that may be.
+pub fn end(p: &Process) -> Option<Act> {
+    may_end(p).then(|| Act::Open(What::Menu(Menu::End(p.clone()))))
+}
 fn items(st: &State, ctx: Ctx, m: &Menu) -> Vec<Option<Item>> {
     let i = |glyph, label: &str, act| Some(Item { glyph, label: label.into(), act, bad: false });
     let bad = |glyph, label: &str, act| Some(Item { glyph, label: label.into(), act, bad: true });
@@ -145,8 +149,8 @@ fn items(st: &State, ctx: Ctx, m: &Menu) -> Vec<Option<Item>> {
         }
         Menu::Program(p) => {
             let mut v = vec![i(g::FOLDER, tr("Show in folder"), Act::Reveal(p.exe.clone()))];
-            if may_end(p) {
-                v.extend([None, bad(g::STOP, tr("End task"), Act::Open(What::Menu(Menu::End(p.clone()))))]);
+            if let Some(end) = end(p) {
+                v.extend([None, bad(g::STOP, tr("End task"), end)]);
             }
             v
         }

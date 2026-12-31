@@ -3,6 +3,14 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
+## Unreleased
+
+### New
+
+- The panels of memory, processor and graphics card list every program now, not only the six that take the most: scroll down for the rest.
+  Each one has a button "End task" next to it, which asks once more before it does so. While you point at the list it keeps its order, so that no
+  other program slips under the pointer.
+
 ## 0.7.1
 
 ### Fixed

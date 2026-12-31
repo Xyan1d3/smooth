@@ -13,7 +13,11 @@ use smooth_platform::stats::{By, Gpu};
 use smooth_platform::wins::Win;
 
 const PAD: f32 = 18.0;
-const TOP: usize = 6;
+/// One program in the list of those that take the most, and how many are seen at once. Half of one more says that there are others.
+const PROGRAM: f32 = 38.0;
+const TOP: f32 = 7.5;
+/// How far the highlight of a program reaches into the edge of the panel.
+const EDGE: f32 = 8.0;
 const TRANSPORT: f32 = 44.0;
 /// One window among those of an app.
 pub const PREVIEW: (f32, f32) = (230.0, 170.0);
@@ -38,8 +42,8 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
             (n.min(most) as f32 * 236.0 + 20.0, (n.div_ceil(most) as f32 * 176.0 + 20.0 + keys).min(max))
         }
         What::Widget(i) => match i {
-            Island::Memory | Island::Cpu => (340.0, PAD * 2.0 + 30.0 + 92.0 + 34.0 + TOP as f32 * 38.0),
-            Island::Gpu => (340.0, (PAD * 2.0 + 30.0 + 92.0 + CARD + st.stats.gpus.len().saturating_sub(1) as f32 * LINE + 34.0 + TOP as f32 * 38.0).min(max)),
+            Island::Memory | Island::Cpu => (400.0, (PAD * 2.0 + 30.0 + 92.0 + 34.0 + TOP * PROGRAM).min(max)),
+            Island::Gpu => (400.0, (PAD * 2.0 + 30.0 + 92.0 + CARD + st.stats.gpus.len().saturating_sub(1) as f32 * LINE + 34.0 + TOP * PROGRAM).min(max)),
             Island::Network => (340.0, PAD * 2.0 + 30.0 + 150.0 + 66.0),
             Island::Disk => (330.0, PAD * 2.0 + 34.0 + st.stats.disks.len().max(1) as f32 * 72.0 + 40.0),
             Island::Ai => (404.0, (PAD * 2.0 + 34.0 + if plans(st).next().is_none() { 210.0 } else { plans_height(st) }).min(max)),
@@ -249,33 +253,54 @@ fn share(v: f32) -> String {
     let p = v * 100.0;
     smooth_core::i18n::percent(if p < 9.95 { tenths(p as f64) } else { format!("{p:.0}") })
 }
+/// The programs, the hungriest first. All of them are there to be scrolled to.
 fn top(ui: &mut Ui, mut a: Rect, by: By) {
-    let (st, c) = (ui.st, ui.c);
     let head = match by {
         By::Memory => tr("Takes the most memory"),
         By::Cpu => tr("Works the hardest"),
         By::Gpu => tr("Uses it the most"),
     };
-    ui.text(head, a.cut_top(28.0), 12.5, 600, c.dim);
+    ui.text(head, a.cut_top(28.0), 12.5, 600, ui.c.dim);
     a.cut_top(6.0);
-    for p in st.top.iter().take(TOP.min((a.h / 38.0) as usize)) {
-        let mut r = a.cut_top(38.0);
-        let name = st.app_name(&p.exe);
-        let act = super::menu::program(p);
-        ui.picture(&IconRef::App(p.exe.clone()), r.cut_left(26.0).center(24.0, 24.0));
-        let all = rect(a.x - 8.0, r.y, a.w + 16.0, r.h);
+    // The highlight of a row reaches beyond what is written in it.
+    ui.out.body = Some((rect(a.x - EDGE, a.y, a.w + 2.0 * EDGE, a.h), ui.st.top.len() as f32 * PROGRAM));
+}
+fn programs(ui: &mut Ui, by: By) {
+    let (st, c) = (ui.st, ui.c);
+    let mut a = ui.p.area();
+    let end = tr("End task");
+    let wide = (ui.p.measure(end, 12.0, 600).ceil() + 22.0).min(130.0);
+    for p in &st.top {
+        let all = a.cut_top(PROGRAM);
+        let mut r = all.inset(EDGE, 0.0);
+        let (pic, key) = (r.cut_left(26.0).center(24.0, 24.0), r.cut_right(wide));
         r.cut_left(10.0);
+        r.cut_right(10.0);
+        let name = st.app_name(&p.exe);
         let says = match by {
             By::Memory => bytes(p.memory),
             By::Cpu => share(p.cpu),
             By::Gpu => share(p.gpu),
         };
-        if let Some(act) = act {
+        if let Some(act) = super::menu::program(p) {
             let s = ui.spot(all, &name, 11.0, act.clone());
             (s.alt, s.detail) = (act, says.clone());
         }
-        ui.right(&says, r.cut_right(74.0), 12.5, 600, c.text);
-        ui.text(&name, r, 13.0, 400, c.text);
+        let ends = super::menu::end(p);
+        // There may be hundreds, and the list is new every second.
+        if ui.p.sees(all) {
+            ui.picture(&IconRef::App(p.exe.clone()), pic);
+            ui.right(&says, r.cut_right(62.0), 12.5, 600, c.text);
+            ui.text(&name, r, 13.0, 400, c.text);
+            if ends.is_some() {
+                let key = key.center(key.w, 26.0);
+                ui.plate(key, 13.0, c.track);
+                ui.center(end, key.inset(8.0, 0.0), 12.0, 600, c.bad);
+            }
+        }
+        if let Some(act) = ends {
+            ui.spot(key.center(key.w, 26.0), end, 13.0, act).detail = name;
+        }
     }
 }
 
@@ -768,11 +793,13 @@ pub fn body(ui: &mut Ui, w: &What) {
         }
         return;
     }
-    if *w == What::Widget(Island::Apps) {
-        return more_apps(ui);
-    }
-    if *w != What::Widget(Island::Wallpaper) {
-        return;
+    match w {
+        What::Widget(Island::Apps) => return more_apps(ui),
+        What::Widget(Island::Memory) => return programs(ui, By::Memory),
+        What::Widget(Island::Cpu) => return programs(ui, By::Cpu),
+        What::Widget(Island::Gpu) => return programs(ui, By::Gpu),
+        What::Widget(Island::Wallpaper) => {}
+        _ => return,
     }
     for row in st.wallpapers.chunks(3) {
         for (p, r) in row.iter().zip(a.cut_top(88.0).columns(3, 8.0)) {
@@ -882,6 +909,32 @@ mod tests {
         st.players[1].app = "Work.Id".into();
         assert!(preview_player(&st, "Player").is_none());
         assert_eq!(preview_player(&st, "Work").unwrap().key, 2);
+    }
+
+    #[test]
+    fn every_program_is_in_the_list_with_a_button_where_it_may_be_ended() {
+        use crate::ui::tests::{screen, state};
+        let easel = Easel::new();
+        let mut st = state();
+        let one = |exe: String, window| smooth_platform::stats::Process { exe, cpu: 0.01, memory: 1 << 20, gpu: 0.01, window, ..Default::default() };
+        st.top = (0..40).map(|n| one(format!(r"C:\Programs\App {n}.exe"), n % 2 == 0)).collect();
+        st.top.extend([one(smooth_platform::util::explorer(), true), one("System".into(), false)]);
+        for (island, high) in [(Island::Memory, 1080.0), (Island::Cpu, 1080.0), (Island::Cpu, 420.0)] {
+            let (what, ctx) = (What::Widget(island), screen(high));
+            let (w, h) = size(&st, ctx, &what);
+            assert!(h <= high - 90.0);
+            let (area, whole) = easel.draw(&st, ctx, (w, h), |ui| draw(ui, &what)).body.unwrap();
+            assert!(area.h > 0.0 && area.bottom() <= h && whole == 42.0 * PROGRAM);
+            let list = easel.draw(&st, ctx, (area.w, whole), |ui| body(ui, &what)).spots;
+            let ends: Vec<_> = list.iter().filter(|s| matches!(s.act, Act::Open(What::Menu(Menu::End(_))))).collect();
+            assert_eq!(ends.len(), 40, "not the desktop, and nothing Windows keeps to itself");
+            for (n, s) in ends.iter().enumerate() {
+                // It lies on its own row, and says to those who cannot see whom it ends.
+                assert!(matches!(&s.act, Act::Open(What::Menu(Menu::End(p))) if *p == st.top[n]));
+                assert!(s.r.y >= n as f32 * PROGRAM && s.r.bottom() <= (n + 1) as f32 * PROGRAM && s.r.right() <= area.w);
+                assert_eq!((s.label.as_str(), s.detail.clone()), (tr("End task"), format!("App {n}")));
+            }
+        }
     }
 
     #[test]
